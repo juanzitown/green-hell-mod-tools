@@ -15,6 +15,7 @@ namespace GHTimers
 
         private void Awake()
         {
+            WildFruitRoll.Initialize(Config, Logger);
             _harmony = new Harmony(PluginId);
             _harmony.PatchAll(typeof(Plugin).Assembly);
             Logger.LogInfo("Campfire HUD timers enabled.");
@@ -27,12 +28,15 @@ namespace GHTimers
 
             CampfireLabels.RemoveLabels();
             WildFruitHud.RemoveLabel();
+            CargoDeleteHud.Close();
         }
 
         private void LateUpdate()
         {
             WildFruitHud.Update();
+            CargoDeleteHud.Update();
         }
+
     }
 
     [HarmonyPatch(typeof(HUDFirecamp), "UpdateIcons")]
