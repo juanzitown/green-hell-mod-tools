@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using BepInEx;
 using HarmonyLib;
 using UnityEngine;
@@ -16,7 +17,7 @@ namespace GHTimers
         {
             _harmony = new Harmony(PluginId);
             _harmony.PatchAll(typeof(Plugin).Assembly);
-            Logger.LogInfo("Campfire HUD labels enabled.");
+            Logger.LogInfo("Campfire HUD timers enabled.");
         }
 
         private void OnDestroy()
@@ -31,30 +32,56 @@ namespace GHTimers
     [HarmonyPatch(typeof(HUDFirecamp), "UpdateIcons")]
     internal static class CampfireLabels
     {
-        private static readonly List<Text> Labels = new List<Text>();
-        private static readonly HashSet<Image> LabeledIcons = new HashSet<Image>();
+        private static readonly Dictionary<Image, TimerLabel> Labels = new Dictionary<Image, TimerLabel>();
+        private static readonly List<Image> DestroyedIcons = new List<Image>();
         private static Font _font;
 
         private static void Postfix(List<FireIconData> ___m_Datas)
         {
+            float burnRate = CampfireClock.GetBurnRate();
             foreach (FireIconData entry in ___m_Datas)
             {
-                if (!(entry.fireSource is Firecamp) || !entry.icon || !entry.icon.gameObject.activeInHierarchy)
+                if (!entry.icon || !entry.icon.gameObject.activeInHierarchy)
                     continue;
 
-                if (LabeledIcons.Contains(entry.icon))
+                TimerLabel label;
+                Labels.TryGetValue(entry.icon, out label);
+                var fire = entry.fireSource as Firecamp;
+                if (!fire)
+                {
+                    if (label != null && label.Text)
+                        label.Text.enabled = false;
                     continue;
+                }
 
-                if (!_font)
-                    _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                if (!_font)
-                    return;
+                if (label == null || !label.Text)
+                {
+                    if (!_font)
+                        _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                    if (!_font)
+                        return;
 
-                LabeledIcons.RemoveWhere(icon => !icon);
-                Labels.RemoveAll(label => !label);
-                Labels.Add(CreateLabel(entry.icon.rectTransform));
-                LabeledIcons.Add(entry.icon);
+                    PruneDestroyedIcons();
+                    label = new TimerLabel(CreateLabel(entry.icon.rectTransform));
+                    Labels[entry.icon] = label;
+                }
+
+                label.Text.enabled = true;
+                label.Update(fire, burnRate);
             }
+        }
+
+        private static void PruneDestroyedIcons()
+        {
+            foreach (Image icon in Labels.Keys)
+            {
+                if (!icon)
+                    DestroyedIcons.Add(icon);
+            }
+
+            foreach (Image icon in DestroyedIcons)
+                Labels.Remove(icon);
+            DestroyedIcons.Clear();
         }
 
         private static Text CreateLabel(RectTransform icon)
@@ -66,7 +93,7 @@ namespace GHTimers
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 0f);
             rect.anchoredPosition = new Vector2(0f, 4f);
-            rect.sizeDelta = new Vector2(120f, 24f);
+            rect.sizeDelta = new Vector2(200f, 24f);
 
             var label = labelObject.AddComponent<Text>();
             label.font = _font;
@@ -83,14 +110,50 @@ namespace GHTimers
 
         internal static void RemoveLabels()
         {
-            foreach (Text label in Labels)
+            foreach (TimerLabel label in Labels.Values)
             {
-                if (label)
-                    Object.Destroy(label.gameObject);
+                if (label.Text)
+                    Object.Destroy(label.Text.gameObject);
             }
 
             Labels.Clear();
-            LabeledIcons.Clear();
+        }
+
+        private sealed class TimerLabel
+        {
+            internal readonly Text Text;
+            private const int NoEstimate = -1;
+            private const int Endless = -2;
+            private int _displayedSeconds = NoEstimate;
+
+            internal TimerLabel(Text text)
+            {
+                Text = text;
+            }
+
+            internal void Update(Firecamp fire, float burnRate)
+            {
+                int seconds = NoEstimate;
+                if (fire.m_EndlessFire)
+                    seconds = Endless;
+                else if (burnRate > 0f)
+                {
+                    float estimate = CampfireClock.GetRemainingBurnTime(fire) / burnRate;
+                    if (!float.IsNaN(estimate) && estimate < int.MaxValue)
+                        seconds = Mathf.CeilToInt(estimate);
+                }
+
+                if (seconds == _displayedSeconds)
+                    return;
+
+                _displayedSeconds = seconds;
+                if (seconds == Endless)
+                    Text.text = "Campfire · ∞";
+                else if (seconds == NoEstimate)
+                    Text.text = "Campfire";
+                else
+                    Text.text = "Campfire · " + seconds.ToString(CultureInfo.InvariantCulture) + "s";
+            }
         }
     }
 }
