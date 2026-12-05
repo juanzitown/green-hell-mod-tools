@@ -25,6 +25,7 @@ references=(
     "$managed/UnityEngine.UIModule.dll"
     "$managed/UnityEngine.UI.dll"
     "$managed/UnityEngine.InputLegacyModule.dll"
+    "$managed/UnityEngine.PhysicsModule.dll"
     "$managed/UnityEngine.TextRenderingModule.dll"
 )
 

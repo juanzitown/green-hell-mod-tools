@@ -29,12 +29,16 @@ namespace GHTimers
             CampfireLabels.RemoveLabels();
             WildFruitHud.RemoveLabel();
             CargoDeleteHud.Close();
+            BackpackTools.DisableGodMode();
+            BackpackDiagnostics.Remove();
         }
 
         private void LateUpdate()
         {
             WildFruitHud.Update();
             CargoDeleteHud.Update();
+            BackpackTools.Update();
+            BackpackDiagnostics.Update();
         }
 
     }
