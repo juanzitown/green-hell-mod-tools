@@ -1,0 +1,12 @@
+{
+  "name": "green-hell-timers",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "steam -applaunch 815370",
+    "build": "bash scripts/build.sh",
+    "release": "bash scripts/release.sh",
+    "restore": "bash scripts/restore.sh",
+    "log": "bash scripts/log.sh"
+  }
+}
