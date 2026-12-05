@@ -26,6 +26,12 @@ namespace GHTimers
                 _harmony.UnpatchSelf();
 
             CampfireLabels.RemoveLabels();
+            WildFruitHud.RemoveLabel();
+        }
+
+        private void LateUpdate()
+        {
+            WildFruitHud.Update();
         }
     }
 
