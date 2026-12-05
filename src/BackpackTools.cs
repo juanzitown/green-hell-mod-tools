@@ -24,7 +24,7 @@ namespace GHTimers
         private static readonly List<Item> DebrisToDelete = new List<Item>();
         private static readonly FieldInfo DiseaseRequests = AccessTools.Field(typeof(PlayerDiseasesModule), "m_Requests");
         internal static bool GodMode { get; private set; }
-        internal static bool OneTapDestroy { get; private set; }
+        internal static bool DemolitionMode { get; private set; }
 
         internal static void ToggleGodMode()
         {
@@ -37,7 +37,6 @@ namespace GHTimers
             _previousNativeGodMode = Cheats.m_GodMode;
             GodMode = true;
             Cheats.m_GodMode = true;
-            _nextContactCheck = 0f;
             _nextAilmentCheck = 0f;
         }
 
@@ -48,13 +47,22 @@ namespace GHTimers
 
             GodMode = false;
             Cheats.m_GodMode = _previousNativeGodMode;
+        }
+
+        internal static void ResetDemolition()
+        {
+            DemolitionMode = false;
             DemolishedSources.Clear();
             DeletedGroundItems.Clear();
             NewDebris.Clear();
             DebrisToDelete.Clear();
         }
 
-        internal static void ToggleDemolition() { OneTapDestroy = !OneTapDestroy; }
+        internal static void ToggleDemolition()
+        {
+            DemolitionMode = !DemolitionMode;
+            _nextContactCheck = 0f;
+        }
 
         internal static void Update()
         {
@@ -63,10 +71,11 @@ namespace GHTimers
             {
                 _level = level;
                 DisableGodMode();
-                OneTapDestroy = false;
+                ResetDemolition();
             }
 
-            if ((!GodMode && !OneTapDestroy) || !level || !level.m_LevelStarted)
+            if (!level || !level.m_LevelStarted || (!GodMode && !DemolitionMode && NewDebris.Count == 0 &&
+                DemolishedSources.Count == 0 && DeletedGroundItems.Count == 0))
                 return;
 
             var player = Player.Get();
@@ -77,6 +86,10 @@ namespace GHTimers
             {
                 FillSurvivalMeters();
                 ClearAilments();
+            }
+
+            if (ReplTools.IsPlayingAlone())
+            {
                 DebrisToDelete.AddRange(NewDebris);
                 NewDebris.Clear();
                 foreach (Item debris in DebrisToDelete)
@@ -86,7 +99,7 @@ namespace GHTimers
                 DeletedGroundItems.RemoveWhere(item => !item);
             }
 
-            if (Time.timeScale <= 0f || !ReplTools.IsPlayingAlone() ||
+            if (!DemolitionMode || Time.timeScale <= 0f || !ReplTools.IsPlayingAlone() ||
                 (Cursor.visible && Cursor.lockState != CursorLockMode.Locked))
                 return;
 
@@ -94,23 +107,7 @@ namespace GHTimers
             if ((bag && bag.IsActive()) || GreenHellGame.IsYesNoDialogActive())
                 return;
 
-            if (GodMode)
-                DestroyContacts(player);
-
-            if (!OneTapDestroy || !Input.GetKeyDown(KeyCode.F7))
-                return;
-
-            var cameras = CameraManager.Get();
-            var camera = cameras ? cameras.m_MainCamera : null;
-            if (!camera)
-                return;
-
-            RaycastHit hit;
-            Ray aim = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-            if (!Physics.Raycast(aim, out hit, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                return;
-
-            TryDemolish(hit.collider.GetComponentInParent<Construction>());
+            DestroyContacts(player);
         }
 
         private static void FillSurvivalMeters()
@@ -209,7 +206,7 @@ namespace GHTimers
                 if (construction)
                 {
                     if (!collider.isTrigger && !construction.m_Destroying && ProcessedContacts.Add(item))
-                        DestroyWithDebrisCleanup(item, () => TryDemolish(construction, false));
+                        DestroyWithDebrisCleanup(item, () => TryDemolish(construction));
                     continue;
                 }
 
@@ -397,39 +394,13 @@ namespace GHTimers
                 NewDebris.Add(__result);
         }
 
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(Construction), nameof(Construction.TakeDamage))]
-        private static bool DemolishOnPlayerHit(Construction __instance, DamageInfo __0, ref bool __result)
-        {
-            if (!OneTapDestroy || __0.m_FromReplication || __0.m_FromThrow || __0.m_FromDamageSensor ||
-                !ReplTools.IsPlayingAlone())
-                return true;
-
-            var player = Player.Get();
-            if (!player || player.IsDead())
-                return true;
-
-            var attacker = __0.m_Damager;
-            var tool = __0.m_DamageItem;
-            bool localHit = attacker && (attacker == player.gameObject || attacker.transform.IsChildOf(player.transform));
-            if (!localHit && tool && tool.m_InPlayersHand &&
-                (!attacker || attacker == tool.gameObject))
-                localHit = true;
-
-            if (!localHit || !TryDemolish(__instance))
-                return true;
-
-            __result = true;
-            return false;
-        }
-
-        private static bool TryDemolish(Construction construction, bool dropMaterials = true)
+        private static bool TryDemolish(Construction construction)
         {
             if (!construction || construction.m_Destroying || construction.m_ScenarioItem)
                 return false;
 
             // Use native removal without requesting an extra connected-structure sweep.
-            construction.DestroyMe(false, false, true, dropMaterials);
+            construction.DestroyMe(false, false, true, false);
             return true;
         }
 

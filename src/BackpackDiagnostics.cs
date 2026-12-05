@@ -91,7 +91,7 @@ namespace GHTimers
             PlaceRow(help, 111f);
             var hint = AddText(help, TextAnchor.UpperCenter);
             hint.fontSize = 13;
-            hint.text = "God mode clears loose items and plans on contact.\nOne-tap: hit once or aim and press F7.\nDemolition works while playing alone.";
+            hint.text = "God mode protects and heals you.\nDemolition clears objects and plans on contact.\nDemolition works while playing alone.";
             ClosePanel();
             return true;
         }
@@ -187,7 +187,7 @@ namespace GHTimers
         private static void Refresh()
         {
             _godModeLabel.text = BackpackTools.GodMode ? "God mode: ON" : "God mode: OFF";
-            _demolitionLabel.text = BackpackTools.OneTapDestroy ? "One-tap destroy: ON" : "One-tap destroy: OFF";
+            _demolitionLabel.text = BackpackTools.DemolitionMode ? "Demolition mode: ON" : "Demolition mode: OFF";
         }
 
         private static void TogglePanel()
