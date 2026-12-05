@@ -73,13 +73,13 @@ namespace GHTimers
                 _target = FindTarget(camera);
                 if (_target && EnsureLabel())
                 {
-                    string text = Trees[_target] + GetStatus(_target);
+                    string text = GetStatus(_target);
                     if (_label.text != text)
                         _label.text = text;
                 }
             }
 
-            if (!_target || !_target.isActiveAndEnabled || !_label || !_canvas)
+            if (!_target || !_target.isActiveAndEnabled || !_label || !_canvas || _label.text.Length == 0)
             {
                 SetVisible(false);
                 return;
@@ -149,7 +149,7 @@ namespace GHTimers
             BalanceSystemObject record = records.GetObjectInPos(tree.transform.position);
             if (record != null && record.m_GameObject && record.m_GameObject.activeInHierarchy &&
                 !record.m_AllChildrenDestroyed && GetFruitName(record.m_ItemID.ToString()) == Trees[tree])
-                return " · Ready";
+                return "Ready";
 
             float nextCheck = tree.m_LastSpawnObjectTime > 0f
                 ? tree.m_LastSpawnObjectTime + BalanceSystem20.s_BalanceSpawnerCooldown
@@ -169,9 +169,9 @@ namespace GHTimers
 
             float seconds = (nextCheck - Time.time) / Mathf.Max(Time.timeScale, 0.001f);
             if (!(seconds > 0f) || seconds >= int.MaxValue)
-                return " · No fruit";
+                return "No fruit";
 
-            string status = waitingAfterFailedCheck ? " · Retry allowed in " : " · Spawn cooldown ";
+            string status = waitingAfterFailedCheck ? "Retry in " : "Cooldown ";
             return status + Mathf.CeilToInt(seconds).ToString(CultureInfo.InvariantCulture) + "s";
         }
 
@@ -189,7 +189,7 @@ namespace GHTimers
             obj.transform.SetParent(_canvas.transform, false);
             obj.layer = _canvas.gameObject.layer;
             _label = obj.AddComponent<Text>();
-            _label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            NativeHudFont.Apply(_label);
             _label.fontSize = 16;
             _label.color = Color.white;
             _label.alignment = TextAnchor.MiddleCenter;

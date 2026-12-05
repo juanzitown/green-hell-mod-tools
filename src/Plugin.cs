@@ -44,11 +44,9 @@ namespace GHTimers
     {
         private static readonly Dictionary<Image, TimerLabel> Labels = new Dictionary<Image, TimerLabel>();
         private static readonly List<Image> DestroyedIcons = new List<Image>();
-        private static Font _font;
 
         private static void Postfix(List<FireIconData> ___m_Datas)
         {
-            float burnRate = CampfireClock.GetBurnRate();
             foreach (FireIconData entry in ___m_Datas)
             {
                 if (!entry.icon || !entry.icon.gameObject.activeInHierarchy)
@@ -66,18 +64,13 @@ namespace GHTimers
 
                 if (label == null || !label.Text)
                 {
-                    if (!_font)
-                        _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                    if (!_font)
-                        return;
-
                     PruneDestroyedIcons();
                     label = new TimerLabel(CreateLabel(entry.icon.rectTransform));
                     Labels[entry.icon] = label;
                 }
 
                 label.Text.enabled = true;
-                label.Update(fire, burnRate);
+                label.Update(fire);
             }
         }
 
@@ -103,15 +96,14 @@ namespace GHTimers
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 0f);
             rect.anchoredPosition = new Vector2(0f, 4f);
-            rect.sizeDelta = new Vector2(200f, 24f);
+            rect.sizeDelta = new Vector2(260f, 28f);
 
             var label = labelObject.AddComponent<Text>();
-            label.font = _font;
+            NativeHudFont.Apply(label);
             label.fontSize = 16;
             label.alignment = TextAnchor.LowerCenter;
             label.color = Color.white;
             label.raycastTarget = false;
-            label.text = "Campfire";
 
             var outline = labelObject.AddComponent<Outline>();
             outline.effectColor = Color.black;
@@ -135,34 +127,39 @@ namespace GHTimers
             private const int NoEstimate = -1;
             private const int Endless = -2;
             private int _displayedSeconds = NoEstimate;
+            private int _displayedPercent = -1;
 
             internal TimerLabel(Text text)
             {
                 Text = text;
             }
 
-            internal void Update(Firecamp fire, float burnRate)
+            internal void Update(Firecamp fire)
             {
                 int seconds = NoEstimate;
+                int percent = 100;
                 if (fire.m_EndlessFire)
                     seconds = Endless;
-                else if (burnRate > 0f)
+                else
                 {
-                    float estimate = CampfireClock.GetRemainingBurnTime(fire) / burnRate;
+                    float remaining = CampfireClock.GetRemainingBurnTime(fire, out percent);
+                    float estimate = CampfireClock.EstimateSeconds(remaining);
                     if (!float.IsNaN(estimate) && estimate < int.MaxValue)
                         seconds = Mathf.CeilToInt(estimate);
                 }
 
-                if (seconds == _displayedSeconds)
+                if (seconds == _displayedSeconds && percent == _displayedPercent)
                     return;
 
                 _displayedSeconds = seconds;
+                _displayedPercent = percent;
+                string percentage = percent.ToString(CultureInfo.InvariantCulture) + "%";
                 if (seconds == Endless)
-                    Text.text = "Campfire · ∞";
+                    Text.text = "∞ · " + percentage;
                 else if (seconds == NoEstimate)
-                    Text.text = "Campfire";
+                    Text.text = percentage;
                 else
-                    Text.text = "Campfire · " + seconds.ToString(CultureInfo.InvariantCulture) + "s";
+                    Text.text = seconds.ToString(CultureInfo.InvariantCulture) + "s · " + percentage;
             }
         }
     }
