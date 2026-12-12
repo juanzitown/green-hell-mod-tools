@@ -19,6 +19,7 @@ namespace GHTimers
         private static Canvas _canvas;
         private static Text _godModeLabel;
         private static Text _demolitionLabel;
+        private static Text _highlightLabel;
         private static bool _blockedInventoryClick;
         private static Sprite _gearSprite;
 
@@ -72,7 +73,7 @@ namespace GHTimers
             AddGearButton();
 
             var panelParent = _canvas ? _canvas.rootCanvas.transform : hud.transform;
-            _panel = CreateRect(panelParent, "Backpack settings", new Vector2(280f, 184f));
+            _panel = CreateRect(panelParent, "Backpack settings", new Vector2(280f, 220f));
             _panel.anchorMin = _panel.anchorMax = _panel.pivot = new Vector2(0.5f, 0.5f);
             _panel.anchoredPosition = Vector2.zero;
             _panel.SetAsLastSibling();
@@ -87,8 +88,9 @@ namespace GHTimers
             AddButton(close, "×", ClosePanel);
             _godModeLabel = AddRow(_panel, 40f, BackpackTools.ToggleGodMode);
             _demolitionLabel = AddRow(_panel, 76f, BackpackTools.ToggleDemolition);
+            _highlightLabel = AddRow(_panel, 112f, InvisibleObjectHighlights.Toggle);
             var help = CreateRect(_panel, "Mode descriptions", new Vector2(244f, 64f));
-            PlaceRow(help, 111f);
+            PlaceRow(help, 147f);
             var hint = AddText(help, TextAnchor.UpperCenter);
             hint.fontSize = 13;
             hint.text = "God mode protects and heals you.\nDemolition clears objects and plans on contact.\nDemolition works while playing alone.";
@@ -188,6 +190,7 @@ namespace GHTimers
         {
             _godModeLabel.text = BackpackTools.GodMode ? "God mode: ON" : "God mode: OFF";
             _demolitionLabel.text = BackpackTools.DemolitionMode ? "Demolition mode: ON" : "Demolition mode: OFF";
+            _highlightLabel.text = InvisibleObjectHighlights.Enabled ? "Highlight invisible objects: ON" : "Highlight invisible objects: OFF";
         }
 
         private static void TogglePanel()

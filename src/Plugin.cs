@@ -17,6 +17,8 @@ namespace GHTimers
         {
             WildFruitRoll.Initialize(Config, Logger);
             FootbridgeTrace.Initialize(Config, Logger);
+            NavigationObstacleQueue.Initialize(Config, Logger);
+            SpawnerQueue.Initialize(Config, Logger);
             _harmony = new Harmony(PluginId);
             _harmony.PatchAll(typeof(Plugin).Assembly);
             Logger.LogInfo("Campfire HUD timers enabled.");
@@ -33,6 +35,9 @@ namespace GHTimers
             BackpackTools.DisableGodMode();
             BackpackTools.ResetDemolition();
             BackpackDiagnostics.Remove();
+            InvisibleObjectHighlights.Shutdown();
+            NavigationObstacleQueue.Shutdown();
+            SpawnerQueue.Shutdown();
         }
 
         private void LateUpdate()
@@ -40,7 +45,10 @@ namespace GHTimers
             WildFruitHud.Update();
             CargoDeleteHud.Update();
             BackpackTools.Update();
+            NavigationObstacleQueue.Update();
+            SpawnerQueue.Update();
             FootbridgeTrace.Update();
+            InvisibleObjectHighlights.Update();
             BackpackDiagnostics.Update();
         }
 

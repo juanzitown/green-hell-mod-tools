@@ -19,9 +19,6 @@ namespace GHTimers
             internal double UpdateMilliseconds;
             internal double SlowestUpdate;
             internal float NextSlowLog;
-            internal Renderer[] Renderers;
-            internal int VisibleRenderers;
-            internal float NextVisibilityCheck;
         }
 
         private static readonly Dictionary<Construction, Bridge> Bridges = new Dictionary<Construction, Bridge>();
@@ -43,7 +40,7 @@ namespace GHTimers
 
         private static bool Enabled { get { return _enabled != null && _enabled.Value; } }
 
-        private static bool IsFootbridge(Construction construction)
+        internal static bool IsFootbridge(Construction construction)
         {
             if (!construction || construction.m_Info == null)
                 return false;
@@ -128,13 +125,9 @@ namespace GHTimers
                 ResetFrameSample();
                 if (nearest)
                 {
-                    Bridge bridge = Bridges[nearest];
-                    bridge.Renderers = nearest.GetComponentsInChildren<Renderer>(true);
-                    bridge.VisibleRenderers = CountVisible(bridge.Renderers);
-                    bridge.NextVisibilityCheck = Time.unscaledTime;
                     _logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
-                        "Passadico trace: approached {0} at {1}; {2}/{3} renderers visible, {4} colliders, frame {5:F1}ms",
-                        nearest.m_Info.m_ID, nearest.transform.position, bridge.VisibleRenderers, bridge.Renderers.Length,
+                        "Passadico trace: approached {0} at {1}; {2} colliders, frame {3:F1}ms",
+                        nearest.m_Info.m_ID, nearest.transform.position,
                         nearest.GetComponentsInChildren<Collider>(true).Length, Time.unscaledDeltaTime * 1000f));
                 }
             }
@@ -143,18 +136,6 @@ namespace GHTimers
                 return;
 
             Bridge sample = Bridges[nearest];
-            if (sample.Renderers != null && Time.unscaledTime >= sample.NextVisibilityCheck)
-            {
-                sample.NextVisibilityCheck = Time.unscaledTime + 0.15f;
-                int visible = CountVisible(sample.Renderers);
-                if ((visible == 0) != (sample.VisibleRenderers == 0))
-                    _logger.LogInfo(string.Format(CultureInfo.InvariantCulture,
-                        "Passadico trace: {0} at {1}; visibility {2}->{3}, frame {4:F1}ms",
-                        nearest.m_Info.m_ID, nearest.transform.position, sample.VisibleRenderers, visible,
-                        Time.unscaledDeltaTime * 1000f));
-                sample.VisibleRenderers = visible;
-            }
-
             float seconds = Time.unscaledDeltaTime;
             _sampleSeconds += seconds;
             _frames++;
@@ -167,15 +148,6 @@ namespace GHTimers
                 nearest.m_Info.m_ID, nearest.transform.position, _sampleSeconds * 1000f / _frames,
                 _worstFrame * 1000f, sample.Updates, sample.SlowestUpdate, sample.UpdateMilliseconds));
             ResetFrameSample();
-        }
-
-        private static int CountVisible(Renderer[] renderers)
-        {
-            int count = 0;
-            foreach (Renderer renderer in renderers)
-                if (renderer && renderer.isVisible)
-                    count++;
-            return count;
         }
 
         private static void ResetFrameSample()
