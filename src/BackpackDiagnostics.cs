@@ -20,6 +20,10 @@ namespace GHTimers
         private static Text _godModeLabel;
         private static Text _demolitionLabel;
         private static Text _highlightLabel;
+        private static Text _campfireLabel;
+        private static Text _handCapacityLabel;
+        private static Text _cargoCapacityLabel;
+        private static Text _fruitStatus;
         private static bool _blockedInventoryClick;
         private static Sprite _gearSprite;
 
@@ -66,14 +70,14 @@ namespace GHTimers
 
             var anchor = fireIcon.rectTransform;
             _canvas = fireIcon.canvas;
-            _tab = CreateRect(anchor, "GHTimers Settings", new Vector2(25f, 25f));
+            _tab = CreateRect(anchor, "Mod Tools", new Vector2(25f, 25f));
             _tab.anchorMin = _tab.anchorMax = new Vector2(1f, 0.5f);
             _tab.pivot = new Vector2(0f, 0.5f);
             _tab.anchoredPosition = new Vector2(8f, 0f);
             AddGearButton();
 
             var panelParent = _canvas ? _canvas.rootCanvas.transform : hud.transform;
-            _panel = CreateRect(panelParent, "Backpack settings", new Vector2(280f, 220f));
+            _panel = CreateRect(panelParent, "Mod Tools", new Vector2(540f, 276f));
             _panel.anchorMin = _panel.anchorMax = _panel.pivot = new Vector2(0.5f, 0.5f);
             _panel.anchoredPosition = Vector2.zero;
             _panel.SetAsLastSibling();
@@ -81,28 +85,48 @@ namespace GHTimers
 
             var title = CreateRect(_panel, "Settings heading", new Vector2(210f, 24f));
             PlaceRow(title, 10f);
-            AddText(title, TextAnchor.MiddleCenter).text = "Settings";
+            AddText(title, TextAnchor.MiddleCenter).text = "Mod Tools";
             var close = CreateRect(_panel, "Close settings", new Vector2(26f, 24f));
             close.anchorMin = close.anchorMax = close.pivot = new Vector2(1f, 1f);
             close.anchoredPosition = new Vector2(-8f, -8f);
             AddButton(close, "×", ClosePanel);
-            _godModeLabel = AddRow(_panel, 40f, BackpackTools.ToggleGodMode);
-            _demolitionLabel = AddRow(_panel, 76f, BackpackTools.ToggleDemolition);
-            _highlightLabel = AddRow(_panel, 112f, InvisibleObjectHighlights.Toggle);
-            var help = CreateRect(_panel, "Mode descriptions", new Vector2(244f, 64f));
-            PlaceRow(help, 147f);
-            var hint = AddText(help, TextAnchor.UpperCenter);
-            hint.fontSize = 13;
-            hint.text = "God mode protects and heals you.\nDemolition clears objects and plans on contact.\nDemolition works while playing alone.";
+            const float left = -128f;
+            const float right = 128f;
+            _godModeLabel = AddRow(_panel, left, 44f, BackpackTools.ToggleGodMode);
+            _demolitionLabel = AddRow(_panel, left, 80f, BackpackTools.ToggleDemolition);
+            _highlightLabel = AddRow(_panel, left, 116f, InvisibleObjectHighlights.Toggle);
+            _campfireLabel = AddRow(_panel, right, 44f, CampfireClock.Toggle);
+            _handCapacityLabel = AddRow(_panel, right, 80f, CarryCapacity.Toggle);
+            _cargoCapacityLabel = AddRow(_panel, right, 116f, SleighCapacity.Toggle);
+
+            var help = CreateRect(_panel, "Capacity limits", new Vector2(500f, 22f));
+            PlaceRow(help, 154f);
+            var hint = AddText(help, TextAnchor.MiddleCenter);
+            hint.fontSize = 12;
+            hint.text = "Solo hand limits: mud 3, logs 5, long sticks 10. Sleigh cargo: 3×.";
+
+            AddRow(_panel, left, 187f, () => SpawnFruit(Enums.ItemID.Banana, "Banana"), "Spawn Banana");
+            AddRow(_panel, right, 187f, () => SpawnFruit(Enums.ItemID.Brazil_nut, "Brazil nut"), "Spawn Nuts");
+            var status = CreateRect(_panel, "Fruit spawn status", new Vector2(500f, 24f));
+            PlaceRow(status, 224f);
+            _fruitStatus = AddText(status, TextAnchor.MiddleCenter);
+            _fruitStatus.fontSize = 13;
             ClosePanel();
             return true;
         }
 
-        private static Text AddRow(RectTransform page, float top, UnityEngine.Events.UnityAction action)
+        private static void SpawnFruit(Enums.ItemID fruit, string name)
+        {
+            _fruitStatus.text = WildFruitSpawner.Spawn(fruit, name);
+        }
+
+        private static Text AddRow(RectTransform page, float x, float top, UnityEngine.Events.UnityAction action,
+            string caption = "")
         {
             var row = CreateRect(page, "Settings button", new Vector2(244f, 30f));
             PlaceRow(row, top);
-            return AddButton(row, "", action);
+            row.anchoredPosition += Vector2.right * x;
+            return AddButton(row, caption, action);
         }
 
         private static void AddGearButton()
@@ -191,6 +215,9 @@ namespace GHTimers
             _godModeLabel.text = BackpackTools.GodMode ? "God mode: ON" : "God mode: OFF";
             _demolitionLabel.text = BackpackTools.DemolitionMode ? "Demolition mode: ON" : "Demolition mode: OFF";
             _highlightLabel.text = InvisibleObjectHighlights.Enabled ? "Highlight invisible objects: ON" : "Highlight invisible objects: OFF";
+            _campfireLabel.text = CampfireClock.Enabled ? "Campfire clock: ON" : "Campfire clock: OFF";
+            _handCapacityLabel.text = CarryCapacity.Enabled ? "Hand capacity: ON" : "Hand capacity: OFF";
+            _cargoCapacityLabel.text = SleighCapacity.Enabled ? "Cargo capacity: ON" : "Cargo capacity: OFF";
         }
 
         private static void TogglePanel()

@@ -17,6 +17,14 @@ namespace GHTimers
         private static float _sampleSeconds;
         private static float _sampleBurnTime;
         private static float _burnRate;
+        internal static bool Enabled { get; private set; } = true;
+
+        internal static void Toggle()
+        {
+            Enabled = !Enabled;
+            if (!Enabled)
+                CampfireLabels.RemoveLabels();
+        }
 
         internal static float GetRemainingBurnTime(Firecamp fire, out int percent)
         {

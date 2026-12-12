@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace GHTimers
 {
-    [BepInPlugin(PluginId, "Green Hell Timers", "0.1.0")]
+    [BepInPlugin(PluginId, "Green Hell Mod Tools", "0.2.0")]
     public sealed class Plugin : BaseUnityPlugin
     {
         private const string PluginId = "local.greenhell.timers";
@@ -15,13 +15,11 @@ namespace GHTimers
 
         private void Awake()
         {
-            WildFruitRoll.Initialize(Config, Logger);
             FootbridgeTrace.Initialize(Config, Logger);
             NavigationObstacleQueue.Initialize(Config, Logger);
-            SpawnerQueue.Initialize(Config, Logger);
             _harmony = new Harmony(PluginId);
             _harmony.PatchAll(typeof(Plugin).Assembly);
-            Logger.LogInfo("Campfire HUD timers enabled.");
+            Logger.LogInfo("Green Hell Mod Tools enabled.");
         }
 
         private void OnDestroy()
@@ -30,23 +28,19 @@ namespace GHTimers
                 _harmony.UnpatchSelf();
 
             CampfireLabels.RemoveLabels();
-            WildFruitHud.RemoveLabel();
             CargoDeleteHud.Close();
             BackpackTools.DisableGodMode();
             BackpackTools.ResetDemolition();
             BackpackDiagnostics.Remove();
             InvisibleObjectHighlights.Shutdown();
             NavigationObstacleQueue.Shutdown();
-            SpawnerQueue.Shutdown();
         }
 
         private void LateUpdate()
         {
-            WildFruitHud.Update();
             CargoDeleteHud.Update();
             BackpackTools.Update();
             NavigationObstacleQueue.Update();
-            SpawnerQueue.Update();
             FootbridgeTrace.Update();
             InvisibleObjectHighlights.Update();
             BackpackDiagnostics.Update();
@@ -62,6 +56,12 @@ namespace GHTimers
 
         private static void Postfix(List<FireIconData> ___m_Datas)
         {
+            if (!CampfireClock.Enabled)
+            {
+                RemoveLabels();
+                return;
+            }
+
             foreach (FireIconData entry in ___m_Datas)
             {
                 if (!entry.icon || !entry.icon.gameObject.activeInHierarchy)

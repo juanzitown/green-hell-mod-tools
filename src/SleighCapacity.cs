@@ -9,13 +9,19 @@ namespace GHTimers
     internal static class SleighCapacity
     {
         private static bool _visualLimitPatched;
+        internal static bool Enabled { get; private set; } = true;
+
+        internal static void Toggle()
+        {
+            Enabled = !Enabled;
+        }
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(Stand), nameof(Stand.GetCapacity))]
-        private static void DoubleCargoCapacity(Stand __instance, ref int __result)
+        private static void IncreaseCargoCapacity(Stand __instance, ref int __result)
         {
-            if (_visualLimitPatched && IsSupportedCartCargo(__instance))
-                __result *= 2;
+            if (Enabled && _visualLimitPatched && IsSupportedCartCargo(__instance))
+                __result *= 3;
         }
 
         private static bool IsSupportedCartCargo(Stand stand)
@@ -25,17 +31,7 @@ namespace GHTimers
                 return false;
             if (!parent.m_sleighGameObject && !(parent.m_SleighStandParent is Sleigh) && !parent.GetComponentInParent<Sleigh>())
                 return false;
-
-            switch (stand.GetStoredItemId())
-            {
-                case Enums.ItemID.Log:
-                case Enums.ItemID.Bamboo_Log:
-                case Enums.ItemID.Palm_Leaf:
-                case Enums.ItemID.Banana_Leaf:
-                    return true;
-                default:
-                    return false;
-            }
+            return true;
         }
 
         [HarmonyTranspiler]
@@ -63,17 +59,17 @@ namespace GHTimers
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(Stand), nameof(Stand.GetItemPosition))]
-        private static void UseExistingPosition(Stand __instance, ref int __0, out bool __state)
+        private static void UseExistingPosition(Stand __instance, ref int __0, out int __state)
         {
             __state = MapCargoIndex(__instance, ref __0);
         }
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(Stand), nameof(Stand.GetItemPosition))]
-        private static void OffsetOverflowPosition(bool __state, ref Vector3 __result)
+        private static void OffsetOverflowPosition(int __state, ref Vector3 __result)
         {
-            if (__state)
-                __result += Vector3.up * 0.25f;
+            if (__state > 0)
+                __result += Vector3.up * (0.25f * __state);
         }
 
         [HarmonyPrefix]
@@ -83,15 +79,16 @@ namespace GHTimers
             MapCargoIndex(__instance, ref __0);
         }
 
-        private static bool MapCargoIndex(Stand stand, ref int index)
+        private static int MapCargoIndex(Stand stand, ref int index)
         {
             int visualCount = stand.m_Vis.Count;
-            if (visualCount == 0 || index < visualCount || !IsSupportedCartCargo(stand))
-                return false;
+            if (!Enabled || visualCount == 0 || index < visualCount || !IsSupportedCartCargo(stand))
+                return 0;
 
             // Unloading overflow still needs a valid pose from the original stack.
+            int layer = index / visualCount;
             index %= visualCount;
-            return true;
+            return layer;
         }
     }
 }
