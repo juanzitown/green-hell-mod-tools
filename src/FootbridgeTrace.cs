@@ -34,7 +34,7 @@ namespace GHTimers
         internal static void Initialize(ConfigFile config, ManualLogSource logger)
         {
             _logger = logger;
-            _enabled = config.Bind("Diagnostics", "TraceFootbridges", true,
+            _enabled = config.Bind("Diagnostics", "TraceFootbridges", false,
                 "Log Temp_Bridge and Temp_Bridge_Snap lifecycle timings and nearby frame samples.");
         }
 

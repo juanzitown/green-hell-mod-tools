@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using UnityEngine;
 
 namespace GHTimers
 {
+    [HarmonyPatch]
     internal static class CampfireClock
     {
         private static readonly FieldInfo BurningDuration = AccessTools.Field(typeof(Firecamp), "m_BurningDuration");
@@ -17,7 +20,37 @@ namespace GHTimers
         private static float _sampleSeconds;
         private static float _sampleBurnTime;
         private static float _burnRate;
-        internal static bool Enabled { get; private set; } = true;
+        internal static bool Enabled { get; private set; }
+        private static bool _burnRatePatched;
+        private const float BurnMultiplier = 3f;
+
+        [HarmonyTranspiler]
+        [HarmonyPatch(typeof(Firecamp), "UpdateBuriningDuration")]
+        private static IEnumerable<CodeInstruction> SlowFuelConsumption(IEnumerable<CodeInstruction> instructions)
+        {
+            var codes = new List<CodeInstruction>(instructions);
+            var scale = AccessTools.Method(typeof(CampfireClock), nameof(ScaleBurnDelta));
+            for (int i = 0; i < codes.Count; i++)
+            {
+                var code = codes[i];
+                if (code.opcode == OpCodes.Add && i + 1 < codes.Count &&
+                    codes[i + 1].StoresField(BurningDuration))
+                {
+                    // Scale the elapsed game time before the native code consumes fuel.
+                    var call = new CodeInstruction(OpCodes.Call, scale);
+                    call.labels.AddRange(code.labels);
+                    code.labels.Clear();
+                    _burnRatePatched = true;
+                    yield return call;
+                }
+                yield return code;
+            }
+        }
+
+        private static float ScaleBurnDelta(float hours)
+        {
+            return Enabled ? hours / BurnMultiplier : hours;
+        }
 
         internal static void Toggle()
         {
@@ -31,7 +64,7 @@ namespace GHTimers
             float capacity = BurningLength(fire);
             float remaining = Mathf.Clamp(capacity - (float)BurningDuration.GetValue(fire), 0f, capacity);
             percent = capacity > 0f ? Mathf.RoundToInt(100f * remaining / capacity) : 0;
-            return remaining;
+            return Enabled && _burnRatePatched ? remaining * BurnMultiplier : remaining;
         }
 
         internal static float EstimateSeconds(float remainingHours)

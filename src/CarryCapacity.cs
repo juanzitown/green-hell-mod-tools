@@ -8,6 +8,27 @@ namespace GHTimers
     [HarmonyPatch]
     internal static class CarryCapacity
     {
+        internal sealed class Limit
+        {
+            internal readonly int Minimum;
+            internal readonly int Maximum;
+            internal int Amount { get; set; }
+
+            internal Limit(int minimum, int amount, int maximum)
+            {
+                Minimum = minimum;
+                Amount = amount;
+                Maximum = maximum;
+            }
+        }
+
+        internal static readonly Limit Mud = new Limit(1, 3, 6);
+        internal static readonly Limit Logs = new Limit(3, 5, 10);
+        internal static readonly Limit LongSticks = new Limit(5, 10, 15);
+        internal static readonly Limit Coconuts = new Limit(1, 3, 6);
+        internal static readonly Limit BigRocks = new Limit(1, 3, 6);
+        internal static readonly Limit Leaves = new Limit(1, 8, 16);
+
         private sealed class SlotLayout
         {
             internal readonly int OriginalCount;
@@ -21,7 +42,7 @@ namespace GHTimers
         private static readonly ConditionalWeakTable<HeavyObject, SlotLayout> Layouts =
             new ConditionalWeakTable<HeavyObject, SlotLayout>();
         private static int _loadingDepth;
-        internal static bool Enabled { get; private set; } = true;
+        internal static bool Enabled { get; private set; }
 
         internal static void Toggle()
         {
@@ -30,10 +51,15 @@ namespace GHTimers
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(HeavyObject), "FindFreeSlot")]
-        private static void PreparePickup(HeavyObject __instance, List<Transform> ___m_DummiesToAttach,
-            ref int ___m_NumObjectsToAttach)
+        private static bool PreparePickup(HeavyObject __instance, List<Transform> ___m_DummiesToAttach,
+            System.Collections.IDictionary ___m_Attached, ref int ___m_NumObjectsToAttach, ref Transform __result)
         {
             ___m_NumObjectsToAttach = PrepareSlots(__instance, ___m_DummiesToAttach);
+            if (___m_NumObjectsToAttach == ___m_DummiesToAttach.Count || ___m_Attached.Count < ___m_NumObjectsToAttach)
+                return true;
+
+            __result = null;
+            return false;
         }
 
         [HarmonyPostfix]
@@ -80,7 +106,12 @@ namespace GHTimers
             if (item.m_Info == null || (_loadingDepth == 0 && (!Enabled || !ReplTools.IsPlayingAlone())))
                 return originalCount;
 
-            int capacity = GetCapacity(item.m_Info.m_ID, originalCount + 1) - 1;
+            Limit limit = GetLimit(item.m_Info.m_ID);
+            if (limit == null)
+                return originalCount;
+
+            // Previously saved stacks may be larger than the current setting.
+            int capacity = (_loadingDepth > 0 ? limit.Maximum : limit.Amount) - 1;
             if (capacity <= originalCount)
                 return originalCount;
 
@@ -105,20 +136,28 @@ namespace GHTimers
             return capacity;
         }
 
-        private static int GetCapacity(Enums.ItemID id, int nativeCapacity)
+        private static Limit GetLimit(Enums.ItemID id)
         {
             switch (id)
             {
                 case Enums.ItemID.mud_to_build:
-                    return 3;
+                    return Mud;
                 case Enums.ItemID.Log:
                 case Enums.ItemID.Bamboo_Log:
-                    return 5;
+                    return Logs;
                 case Enums.ItemID.Long_Stick:
                 case Enums.ItemID.Bamboo_Long_Stick:
-                    return 10;
+                    return LongSticks;
+                case Enums.ItemID.Coconut_Green:
+                case Enums.ItemID.Coconut_Green_Destroyable:
+                    return Coconuts;
+                case Enums.ItemID.Big_Stone:
+                    return BigRocks;
+                case Enums.ItemID.Palm_Leaf:
+                case Enums.ItemID.Banana_Leaf:
+                    return Leaves;
                 default:
-                    return nativeCapacity;
+                    return null;
             }
         }
     }

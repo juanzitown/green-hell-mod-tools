@@ -29,8 +29,8 @@ namespace GHTimers
 
             CampfireLabels.RemoveLabels();
             CargoDeleteHud.Close();
+            RainTools.End();
             BackpackTools.DisableGodMode();
-            BackpackTools.ResetDemolition();
             BackpackDiagnostics.Remove();
             InvisibleObjectHighlights.Shutdown();
             NavigationObstacleQueue.Shutdown();
@@ -39,6 +39,8 @@ namespace GHTimers
         private void LateUpdate()
         {
             CargoDeleteHud.Update();
+            RainTools.Update();
+            ConstructionMode.Update();
             BackpackTools.Update();
             NavigationObstacleQueue.Update();
             FootbridgeTrace.Update();

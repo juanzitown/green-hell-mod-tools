@@ -55,7 +55,7 @@ namespace GHTimers
         internal static void Initialize(ConfigFile config, ManualLogSource logger)
         {
             _logger = logger;
-            _enabled = config.Bind("Diagnostics", "QueueNavigationObstacles", true,
+            _enabled = config.Bind("Diagnostics", "QueueNavigationObstacles", false,
                 "Queue Navmesh_Obstacle navigation components nearest first at quarter range while playing alone. Requires restart.").Value;
             if (!_enabled)
                 return;
