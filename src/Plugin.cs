@@ -32,6 +32,7 @@ namespace GHTimers
             RainTools.End();
             BackpackTools.DisableGodMode();
             BackpackDiagnostics.Remove();
+            GroundItemGuide.Shutdown();
             InvisibleObjectHighlights.Shutdown();
             NavigationObstacleQueue.Shutdown();
         }
@@ -46,6 +47,7 @@ namespace GHTimers
             FootbridgeTrace.Update();
             InvisibleObjectHighlights.Update();
             BackpackDiagnostics.Update();
+            GroundItemGuide.Update();
         }
 
     }

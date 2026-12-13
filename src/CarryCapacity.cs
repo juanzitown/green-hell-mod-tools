@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
@@ -41,6 +42,7 @@ namespace GHTimers
 
         private static readonly ConditionalWeakTable<HeavyObject, SlotLayout> Layouts =
             new ConditionalWeakTable<HeavyObject, SlotLayout>();
+        private const int VisibleAttachments = 5;
         private static int _loadingDepth;
         internal static bool Enabled { get; private set; }
 
@@ -97,6 +99,55 @@ namespace GHTimers
         private static void EndLoad()
         {
             _loadingDepth--;
+        }
+
+        [HarmonyPatch]
+        private static class UpdateCarryVisuals
+        {
+            private static readonly ConditionalWeakTable<HeavyObject, List<Renderer>> Hidden =
+                new ConditionalWeakTable<HeavyObject, List<Renderer>>();
+
+            private static IEnumerable<MethodBase> TargetMethods()
+            {
+                yield return AccessTools.Method(typeof(HeavyObject), nameof(HeavyObject.AttachHeavyObject));
+                yield return AccessTools.Method(typeof(HeavyObject), nameof(HeavyObject.DetachHeavyObject));
+            }
+
+            private static void Postfix(HeavyObject __instance, List<Transform> ___m_DummiesToAttach,
+                System.Collections.IDictionary ___m_Attached)
+            {
+                List<Renderer> hidden;
+                if (Hidden.TryGetValue(__instance, out hidden))
+                {
+                    foreach (var renderer in hidden)
+                        if (renderer)
+                            renderer.forceRenderingOff = false;
+                    hidden.Clear();
+                }
+
+                if (___m_Attached.Count <= VisibleAttachments)
+                    return;
+
+                if (hidden == null)
+                    hidden = Hidden.GetOrCreateValue(__instance);
+
+                // The main object in the player's hands is already visible.
+                int attached = 0;
+                foreach (var slot in ___m_DummiesToAttach)
+                {
+                    var item = ___m_Attached[slot] as HeavyObject;
+                    if (!item || ++attached <= VisibleAttachments)
+                        continue;
+
+                    foreach (var renderer in item.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (renderer.forceRenderingOff)
+                            continue;
+                        renderer.forceRenderingOff = true;
+                        hidden.Add(renderer);
+                    }
+                }
+            }
         }
 
         private static int PrepareSlots(HeavyObject item, List<Transform> slots)

@@ -49,6 +49,13 @@ namespace GHTimers
             return id == Enums.ItemID.Temp_Bridge || id == Enums.ItemID.Temp_Bridge_Snap;
         }
 
+        internal static void LogRemoval(Construction source, int matched, int retried)
+        {
+            if (Enabled)
+                _logger.LogInfo("Passadico removal: " + (source ? source.transform.position.ToString("F2") : "destroyed root") +
+                    ", matched " + matched + " segments, retried " + retried + ".");
+        }
+
         private static Bridge Track(Construction construction)
         {
             Bridge bridge;

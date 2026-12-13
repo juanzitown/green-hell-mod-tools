@@ -4,6 +4,9 @@ using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
+using static GHTimers.ToolControls;
+using AIID = AIs.AI.AIID;
+using Gender = FarmAnimalStats.Gender;
 
 namespace GHTimers
 {
@@ -16,10 +19,11 @@ namespace GHTimers
         private static readonly FieldInfo PocketIcon = PocketImages == null ? null :
             AccessTools.Field(PocketImages.FieldType.GetGenericArguments()[0], "icon");
         private static readonly FieldInfo ItemIcons = AccessTools.Field(typeof(ItemsManager), "m_ItemIconsSprites");
-        private static readonly Color ButtonColor = new Color(0.25f, 0.28f, 0.21f, 0.98f);
-        private static readonly Color ActiveTabColor = new Color(0.39f, 0.43f, 0.26f, 1f);
-        private static readonly string[] PageNames = { "General", "Carry", "Spawner" };
+        private const int AiPageIndex = 4;
+        private const int DebugPageIndex = 3;
+        private static readonly string[] PageNames = { "General", "Carry", "Items", "Debug", "AI" };
         private static readonly RectTransform[] Pages = new RectTransform[PageNames.Length];
+        private static readonly ToolPageScroll[] PageScrolls = new ToolPageScroll[PageNames.Length];
         private static readonly Image[] PageButtons = new Image[PageNames.Length];
 
         private sealed class SpawnChoice
@@ -42,27 +46,39 @@ namespace GHTimers
             new SpawnChoice(Enums.ItemID.Cocona_fruit, "Cocona"),
             new SpawnChoice(Enums.ItemID.Guanabana_Fruit, "Guanabana"),
             new SpawnChoice(Enums.ItemID.monstera_deliciosa_fruit, "Monstera Fruit"),
-            new SpawnChoice(Enums.ItemID.Coconut_Green, "Green Coconut")
+            new SpawnChoice(Enums.ItemID.Coconut_Green, "Green Coconut"),
+            new SpawnChoice(Enums.ItemID.Cassava_bulb, "Cassava Bulb"),
+            new SpawnChoice(Enums.ItemID.Malanga_bulb, "Malanga Bulb"),
+            new SpawnChoice(Enums.ItemID.Palm_heart, "Palm Heart"),
+            new SpawnChoice(Enums.ItemID.Phallus_indusiatus, "White Mushroom"),
+            new SpawnChoice(Enums.ItemID.Gerronema_viridilucens, "Glowing Mushroom"),
+            new SpawnChoice(Enums.ItemID.Honeycomb, "Honeycomb"),
+            new SpawnChoice(Enums.ItemID.Beef_Jerky, "Beef Jerky"),
+            new SpawnChoice(Enums.ItemID.Can_small, "Small Can")
         };
 
         private static readonly SpawnChoice[] Plants =
         {
             new SpawnChoice(Enums.ItemID.Banana_Seeds, "Banana Seeds"),
-            new SpawnChoice(Enums.ItemID.Bambus_Seeds, "Bamboo Seeds"),
-            new SpawnChoice(Enums.ItemID.Brazilian_Seeds, "Brazilian Seeds"),
             new SpawnChoice(Enums.ItemID.Casava_Seeds, "Cassava Seeds"),
             new SpawnChoice(Enums.ItemID.Cocona_Seeds, "Cocona Seeds"),
             new SpawnChoice(Enums.ItemID.Guanabana_Seeds, "Guanabana Seeds"),
             new SpawnChoice(Enums.ItemID.Malanga_Seeds, "Malanga Seeds"),
-            new SpawnChoice(Enums.ItemID.Monstera_Seeds, "Monstera Seeds"),
-            new SpawnChoice(Enums.ItemID.Raffia_Seeds, "Raffia Seeds"),
-            new SpawnChoice(Enums.ItemID.Albahaca_Seeds, "Albahaca Seeds"),
-            new SpawnChoice(Enums.ItemID.Molineria_Seeds, "Molineria Seeds"),
-            new SpawnChoice(Enums.ItemID.PlantainLilly_Seeds, "Plantain Lily Seeds"),
-            new SpawnChoice(Enums.ItemID.Psychotria_Seeds, "Psychotria Seeds"),
-            new SpawnChoice(Enums.ItemID.QuassiaAmara_Seeds, "Quassia Amara Seeds"),
-            new SpawnChoice(Enums.ItemID.Tobacco_Seeds, "Tobacco Seeds"),
-            new SpawnChoice(Enums.ItemID.compost, "Compost · Fertilizer"),
+            new SpawnChoice(Enums.ItemID.Bamboo_Stick, "Bamboo Stick"),
+            new SpawnChoice(Enums.ItemID.Brazil_nut, "Brazil Nut"),
+            new SpawnChoice(Enums.ItemID.Raffia_nut, "Raffia Nut"),
+            new SpawnChoice(Enums.ItemID.Albahaca_flower_Dryed, "Dried Albahaca Flower"),
+            new SpawnChoice(Enums.ItemID.molineria_flowers_Dryed, "Dried Molineria Flowers"),
+            new SpawnChoice(Enums.ItemID.monstera_deliciosa_flower_Dryed, "Dried Monstera Flower"),
+            new SpawnChoice(Enums.ItemID.plantain_lilly_flowers_Dryed, "Dried Plantain Lily Flowers"),
+            new SpawnChoice(Enums.ItemID.psychotria_viridis_berries_Dryed, "Dried Psychotria Berries"),
+            new SpawnChoice(Enums.ItemID.Quassia_Amara_flowers_Dryed, "Dried Quassia Amara Flowers"),
+            new SpawnChoice(Enums.ItemID.tobacco_flowers_Dryed, "Dried Tobacco Flowers")
+        };
+
+        private static readonly SpawnChoice[] Fertilizers =
+        {
+            new SpawnChoice(Enums.ItemID.compost, "Compost"),
             new SpawnChoice(Enums.ItemID.animal_droppings_item, "Animal Droppings")
         };
 
@@ -85,7 +101,25 @@ namespace GHTimers
             new SpawnChoice(Enums.ItemID.Stone_Axe, "Stone Axe"),
             new SpawnChoice(Enums.ItemID.Bone_Axe, "Bone Axe"),
             new SpawnChoice(Enums.ItemID.Obsidian_Axe, "Obsidian Axe"),
-            new SpawnChoice(Enums.ItemID.Modern_Axe, "Modern Axe")
+            new SpawnChoice(Enums.ItemID.Modern_Axe, "Modern Axe"),
+            new SpawnChoice(Enums.ItemID.Machete, "Machete"),
+            new SpawnChoice(Enums.ItemID.Tribe_Spear, "Tribal Spear"),
+            new SpawnChoice(Enums.ItemID.Tribe_Axe, "Tribal Axe"),
+            new SpawnChoice(Enums.ItemID.Bamboo_Blowpipe, "Bamboo Blowpipe"),
+            new SpawnChoice(Enums.ItemID.Blowpipe_Arrow, "Blowpipe Dart")
+        };
+
+        private static readonly SpawnChoice[] Equipment =
+        {
+            new SpawnChoice(Enums.ItemID.Bidon, "Canteen"),
+            new SpawnChoice(Enums.ItemID.Coconut_Bidon, "Coconut Bidon"),
+            new SpawnChoice(Enums.ItemID.Pot, "Cooking Pot"),
+            new SpawnChoice(Enums.ItemID.Bamboo_Bowl, "Bamboo Bowl"),
+            new SpawnChoice(Enums.ItemID.Fishing_Rod, "Fishing Rod"),
+            new SpawnChoice(Enums.ItemID.Bone_Hook, "Bone Hook"),
+            new SpawnChoice(Enums.ItemID.Leaf_Bandage, "Leaf Bandage"),
+            new SpawnChoice(Enums.ItemID.Honey_Dressing, "Honey Dressing"),
+            new SpawnChoice(Enums.ItemID.Painkillers, "Painkillers")
         };
 
         private static readonly SpawnChoice[] Resources =
@@ -106,18 +140,26 @@ namespace GHTimers
             new SpawnChoice(Enums.ItemID.Charcoal, "Carvão"),
             new SpawnChoice(Enums.ItemID.Palm_Leaf, "Palm Leaf"),
             new SpawnChoice(Enums.ItemID.Banana_Leaf, "Banana Leaf"),
-            new SpawnChoice(Enums.ItemID.Bone, "Bone")
+            new SpawnChoice(Enums.ItemID.Bone, "Bone"),
+            new SpawnChoice(Enums.ItemID.Liane, "Liana"),
+            new SpawnChoice(Enums.ItemID.Fiber, "Fiber"),
+            new SpawnChoice(Enums.ItemID.Wood_Resin, "Wood Resin"),
+            new SpawnChoice(Enums.ItemID.Bird_feather, "Bird Feather"),
+            new SpawnChoice(Enums.ItemID.River_silt, "River Mud"),
+            new SpawnChoice(Enums.ItemID.Campfire_ash, "Campfire Ash"),
+            new SpawnChoice(Enums.ItemID.Dry_leaf, "Dry Leaf")
         };
+
         private static RectTransform _tab;
         private static RectTransform _panel;
         private static Canvas _canvas;
         private static Text _godModeLabel;
         private static Text _constructionModeLabel;
-        private static Text _highlightLabel;
         private static Text _campfireLabel;
         private static Text _handCapacityLabel;
         private static Text _cargoCapacityLabel;
-        private static Text _spawnStatus;
+        private static System.Action _refreshGroundItems;
+        private static System.Action _cancelGroundWipe;
         private static bool _blockedInventoryClick;
         private static Sprite _gearSprite;
 
@@ -194,105 +236,247 @@ namespace GHTimers
             for (int i = 0; i < Pages.Length; i++)
             {
                 int index = i;
-                var tab = PlaceControl(_panel, PageNames[i] + " tab", 166f, 30f, (i - 1) * 172f, 40f);
+                float tabStep = 520f / Pages.Length;
+                float x = (i - (Pages.Length - 1) * 0.5f) * tabStep;
+                var tab = PlaceControl(_panel, PageNames[i] + " tab", tabStep - 6f, 30f, x, 40f);
                 AddButton(tab, PageNames[i], () => ShowPage(index));
                 PageButtons[i] = tab.GetComponent<Image>();
                 Pages[i] = PlaceControl(_panel, PageNames[i] + " page", 520f, 286f, 0f, 80f);
+                PageScrolls[i] = new ToolPageScroll(Pages[i]);
             }
 
-            var general = Pages[0];
+            var general = PageScrolls[0].Content;
             _godModeLabel = AddRow(general, -128f, 4f, BackpackTools.ToggleGodMode);
             _campfireLabel = AddRow(general, 128f, 4f, CampfireClock.Toggle);
-            _highlightLabel = AddRow(general, -128f, 40f, InvisibleObjectHighlights.Toggle);
-            _constructionModeLabel = AddRow(general, 128f, 40f, ConstructionMode.Toggle);
+            _constructionModeLabel = AddRow(general, -128f, 40f, ConstructionMode.Toggle);
             var rainStatus = AddCaption(general, 0f, 116f, 494f, "");
             AddRow(general, 0f, 80f, () => rainStatus.text = RainTools.Trigger(), "Trigger Rain");
 
-            var carry = Pages[1];
-            _handCapacityLabel = AddRow(carry, -128f, 4f, CarryCapacity.Toggle);
-            _cargoCapacityLabel = AddRow(carry, 128f, 4f, SleighCapacity.Toggle);
-            AddAmountRow(carry, -128f, 40f, "Mud", CarryCapacity.Mud);
-            AddAmountRow(carry, -128f, 72f, "Logs", CarryCapacity.Logs);
-            AddAmountRow(carry, -128f, 104f, "Long sticks", CarryCapacity.LongSticks);
-            AddAmountRow(carry, -128f, 136f, "Coconuts", CarryCapacity.Coconuts);
-            AddAmountRow(carry, -128f, 168f, "Big rocks", CarryCapacity.BigRocks);
-            AddAmountRow(carry, -128f, 200f, "Leaves", CarryCapacity.Leaves);
-            AddValueRow(carry, 128f, 40f, "Sleigh capacity", SleighCapacity.ShiftCapacity,
-                () => SleighCapacity.Capacity + " slots");
-            AddCaption(carry, 128f, 80f, 230f, "Hand limits apply in solo play.");
-            AddCaption(carry, 128f, 106f, 230f, "Sleigh boost works while hosting alone.");
-            AddCaption(carry, 128f, 132f, 230f, "Unload overflow before guests join.");
+            CreateCarryPage(PageScrolls[1]);
+            CreateItemsPage(Pages[2], PageScrolls[2]);
 
-            var spawner = Pages[2];
-            _spawnStatus = AddCaption(spawner, 0f, 256f, 494f, "");
-            AddSpawnSelector(spawner, -128f, 4f, "Spawn Food", Foods);
-            AddSpawnSelector(spawner, 128f, 4f, "Plant Spawner", Plants);
-            AddSpawnSelector(spawner, -128f, 130f, "Spawn Weapon", Weapons);
-            AddSpawnSelector(spawner, 128f, 130f, "Spawn Resource", Resources);
+            AddGroundWipeControls(Pages[DebugPageIndex], PageScrolls[DebugPageIndex]);
+            CreateAiPage(Pages[AiPageIndex], PageScrolls[AiPageIndex]);
             ShowPage(0);
+        }
+
+        private static void AddGroundWipeControls(RectTransform page, ToolPageScroll scroll)
+        {
+            const float listTop = 36f;
+            const float highlightsHeight = 121f;
+            var wipe = new GroundItemWipe();
+            var list = new ToolListView(scroll.Content, listTop);
+            var highlights = PlaceControl(scroll.Content, "Game Engine Debug", 520f, highlightsHeight, 0f, listTop);
+            var title = AddCaption(highlights, 0f, 0f, 480f, "Game Engine Debug");
+            title.alignment = TextAnchor.MiddleLeft;
+            title.color = new Color(0.80f, 0.86f, 0.58f);
+            AddCaption(highlights, 0f, 23f, 480f, "Highlights within " + InvisibleObjectHighlights.Range + " m")
+                .alignment = TextAnchor.MiddleLeft;
+            AddDebugCheckbox(highlights, -128f, 51f, "Triggers", InvisibleObjectHighlights.Category.Triggers);
+            AddDebugCheckbox(highlights, 128f, 51f, "Spawns", InvisibleObjectHighlights.Category.Spawns);
+            AddDebugCheckbox(highlights, -128f, 85f, "Nav obstacles", InvisibleObjectHighlights.Category.Navigation);
+            AddDebugCheckbox(highlights, 128f, 85f, "Colliders", InvisibleObjectHighlights.Category.Colliders);
+            var status = AddCaption(page, -102f, 251f, 300f, "");
+            status.alignment = TextAnchor.MiddleLeft;
+            var confirmation = PlaceControl(page, "Ground wipe confirmation", 520f, 30f, 0f, 249f);
+            confirmation.gameObject.SetActive(false);
+
+            _cancelGroundWipe = () =>
+            {
+                if (confirmation.gameObject.activeSelf)
+                    status.text = "";
+                confirmation.gameObject.SetActive(false);
+                wipe.Cancel();
+            };
+
+            System.Action<Enums.ItemID?, string> preview = (id, name) =>
+            {
+                int count = wipe.Preview(id);
+                status.text = count == 0 ? "No eligible items remain." :
+                    "Remove " + count + " × " + name + " (loaded map)?";
+                confirmation.gameObject.SetActive(count > 0);
+            };
+
+            AddCaption(scroll.Content, -161f, 0f, 166f, "Ground Items (Loaded)").alignment = TextAnchor.MiddleLeft;
+            AddButton(PlaceControl(scroll.Content, "Clear item guide", 100f, 28f, 48f, 0f), "Clear Line", () =>
+            {
+                _cancelGroundWipe();
+                GroundItemGuide.Clear();
+                status.text = "Item guide cleared.";
+            });
+            var clearAll = AddButton(PlaceControl(scroll.Content, "Clear all ground items", 144f, 28f, 177f, 0f),
+                "Clear All (0)", () => preview(null, "ground items"));
+            var clearButton = clearAll.GetComponentInParent<Button>();
+            _refreshGroundItems = () =>
+            {
+                wipe.Refresh();
+                clearAll.text = "Clear All (" + wipe.Total + ")";
+                clearButton.interactable = wipe.Total > 0;
+                var rows = new List<KeyValuePair<Enums.ItemID, int>>(wipe.Counts);
+                rows.Sort((a, b) => string.Compare(CurrentItemName(a.Key), CurrentItemName(b.Key),
+                    System.StringComparison.CurrentCultureIgnoreCase));
+                list.Rebuild(view =>
+                {
+                    if (rows.Count == 0)
+                        view.AddRow("No loose ground items in loaded areas.", null);
+                    foreach (var row in rows)
+                    {
+                        var name = CurrentItemName(row.Key);
+                        view.AddRow(name + " (" + row.Value + ")", GetItemIcon(row.Key),
+                            new ToolListView.RowAction("Find", () =>
+                            {
+                                _cancelGroundWipe();
+                                var player = Player.Get();
+                                var item = player ? wipe.FindClosest(row.Key, player.transform.position) : null;
+                                status.text = !item ? "No matching ground item remains." :
+                                    GroundItemGuide.Track(item) ? "Tracking " + name + ". Close the backpack to follow." :
+                                    "The item guide is unavailable.";
+                            }),
+                            new ToolListView.RowAction("Wipe", () => preview(row.Key, name)));
+                    }
+                });
+                float highlightsTop = listTop + list.Height + 10f;
+                highlights.anchoredPosition = new Vector2(0f, -highlightsTop);
+                scroll.SetContentHeight(highlightsTop + highlightsHeight);
+            };
+
+            AddButton(PlaceControl(confirmation, "Confirm wipe", 94f, 28f, 99f, 0f), "Confirm", () =>
+            {
+                int count = wipe.Confirm();
+                confirmation.gameObject.SetActive(false);
+                status.text = count == 0 ? "No eligible items remain." : "Queued " + count + " items for removal.";
+                _refreshGroundItems();
+            });
+            AddButton(PlaceControl(confirmation, "Cancel wipe", 94f, 28f, 200f, 0f), "Cancel",
+                () => _cancelGroundWipe());
+        }
+
+        private static string CurrentItemName(Enums.ItemID id)
+        {
+            string key = id.ToString();
+            var game = GreenHellGame.Instance;
+            var localization = game ? game.GetLocalization() : null;
+            string label = localization == null ? null : localization.Get(key, true);
+            return string.IsNullOrEmpty(label) ? key.Replace('_', ' ') : label;
+        }
+
+        private static void CreateAiPage(RectTransform page, ToolPageScroll scroll)
+        {
+            var list = new ToolListView(scroll.Content, 0f);
+            var status = AddCaption(page, 0f, 254f, 500f, "");
+            list.Rebuild(view =>
+            {
+                AddAiRows(view, "Enemy / NPC", AISpawnTools.EnemiesAndNpcs, status);
+                AddAiRows(view, "Animals", AISpawnTools.Animals, status);
+                AddAiRows(view, "Fish and Invertebrates", AISpawnTools.FishAndInvertebrates, status);
+            });
+            scroll.SetContentHeight(list.Height);
+        }
+
+        private static void AddAiRows(ToolListView view, string group, AIID[] choices, Text status)
+        {
+            view.AddSection(group);
+            foreach (var id in choices)
+            {
+                string name = AISpawnTools.DisplayName(id);
+                if (AISpawnTools.HasGender(id))
+                    view.AddRow(name, null,
+                        new ToolListView.RowAction("Spawn ♂", () => status.text = AISpawnTools.Spawn(id, Gender.Male)),
+                        new ToolListView.RowAction("Spawn ♀", () => status.text = AISpawnTools.Spawn(id, Gender.Female)));
+                else
+                    view.AddRow(name, null, new ToolListView.RowAction("Spawn", () => status.text = AISpawnTools.Spawn(id)));
+            }
+        }
+
+        private static void CreateItemsPage(RectTransform page, ToolPageScroll scroll)
+        {
+            var list = new ToolListView(scroll.Content, 0f);
+            var status = AddCaption(page, 0f, 254f, 500f, "");
+            list.Rebuild(view =>
+            {
+                AddItemRows(view, "Food", Foods, status);
+                AddItemRows(view, "Seeds and Planting Materials", Plants, status);
+                AddItemRows(view, "Fertilizer", Fertilizers, status);
+                AddItemRows(view, "Weapons", Weapons, status);
+                AddItemRows(view, "Equipment and Medicine", Equipment, status);
+                AddItemRows(view, "Resources", Resources, status);
+            });
+            scroll.SetContentHeight(list.Height);
+        }
+
+        private static void AddItemRows(ToolListView view, string group, SpawnChoice[] choices, Text status)
+        {
+            view.AddSection(group);
+            foreach (var choice in choices)
+                view.AddRow(choice.Label, GetItemIcon(choice.Id),
+                    new ToolListView.RowAction("Spawn", () => status.text = ItemSpawner.Spawn(choice.Id, choice.Label)));
+        }
+
+        private static void AddDebugCheckbox(RectTransform page, float x, float top, string caption,
+            InvisibleObjectHighlights.Category category)
+        {
+            var row = PlaceControl(page, caption, 244f, 30f, x, top);
+            var background = row.gameObject.AddComponent<Image>();
+            background.color = ButtonColor;
+            AddCaption(row, 18f, 2f, 190f, caption);
+
+            var box = PlaceControl(row, "Checkbox", 18f, 18f, -100f, 6f);
+            var boxImage = box.gameObject.AddComponent<Image>();
+            boxImage.color = new Color(0.12f, 0.14f, 0.09f);
+            boxImage.raycastTarget = false;
+            var mark = PlaceControl(box, "Checked", 10f, 10f, 0f, 4f).gameObject.AddComponent<Image>();
+            mark.color = new Color(0.69f, 0.82f, 0.40f);
+            mark.raycastTarget = false;
+
+            var toggle = row.gameObject.AddComponent<Toggle>();
+            toggle.targetGraphic = background;
+            toggle.graphic = mark;
+            toggle.isOn = InvisibleObjectHighlights.IsVisible(category);
+            toggle.onValueChanged.AddListener(value => InvisibleObjectHighlights.SetVisible(category, value));
         }
 
         private static void ShowPage(int index)
         {
+            if (_cancelGroundWipe != null)
+                _cancelGroundWipe();
+
             for (int i = 0; i < Pages.Length; i++)
             {
                 Pages[i].gameObject.SetActive(i == index);
                 PageButtons[i].color = i == index ? ActiveTabColor : ButtonColor;
             }
+            if (index == DebugPageIndex)
+                _refreshGroundItems();
         }
 
-        private static void AddAmountRow(RectTransform page, float x, float top, string name, CarryCapacity.Limit limit)
+        private static void CreateCarryPage(ToolPageScroll scroll)
         {
-            AddValueRow(page, x, top, name, delta =>
-                limit.Amount = Mathf.Clamp(limit.Amount + delta, limit.Minimum, limit.Maximum),
-                () => limit.Amount.ToString());
-        }
-
-        private static void AddValueRow(RectTransform page, float x, float top, string name,
-            System.Action<int> change, System.Func<string> readValue)
-        {
-            var amount = AddCaption(page, x, top, 168f, name + "  " + readValue());
-            System.Action<int> shift = delta =>
+            var list = new ToolListView(scroll.Content, 0f);
+            list.Rebuild(view =>
             {
-                change(delta);
-                amount.text = name + "  " + readValue();
-            };
-            AddButton(PlaceControl(page, name + " decrease", 30f, 26f, x - 105f, top), "‹", () => shift(-1));
-            AddButton(PlaceControl(page, name + " increase", 30f, 26f, x + 105f, top), "›", () => shift(1));
-        }
-
-        private static void AddSpawnSelector(RectTransform page, float x, float top, string action, SpawnChoice[] choices)
-        {
-            int index = 0;
-            var preview = PlaceControl(page, action + " preview", 150f, 82f, x, top);
-            preview.gameObject.AddComponent<Image>().color = new Color(0.16f, 0.18f, 0.13f);
-            var icon = PlaceControl(preview, "Inventory icon", 46f, 46f, 0f, 4f).gameObject.AddComponent<Image>();
-            icon.preserveAspect = true;
-            icon.raycastTarget = false;
-            var label = AddCaption(preview, 0f, 50f, 146f, "");
-            label.fontSize = 12;
-
-            System.Action refresh = () =>
-            {
-                SpawnChoice choice = choices[index];
-                icon.sprite = GetItemIcon(choice.Id);
-                icon.enabled = icon.sprite != null;
-                label.text = choice.Label;
-                label.rectTransform.anchoredPosition = new Vector2(0f, icon.enabled ? -50f : -28f);
-            };
-            System.Action<int> shift = delta =>
-            {
-                index = (index + delta + choices.Length) % choices.Length;
-                refresh();
-            };
-            AddButton(PlaceControl(page, action + " previous", 30f, 32f, x - 98f, top + 25f), "‹", () => shift(-1));
-            AddButton(PlaceControl(page, action + " next", 30f, 32f, x + 98f, top + 25f), "›", () => shift(1));
-            AddButton(PlaceControl(page, action + " button", 164f, 30f, x, top + 88f), action, () =>
-            {
-                SpawnChoice choice = choices[index];
-                _spawnStatus.text = ItemSpawner.Spawn(choice.Id, choice.Label);
+                view.AddSection("Hand Carry");
+                _handCapacityLabel = view.AddRow("Hand capacity boost", null,
+                    new ToolListView.RowAction("", CarryCapacity.Toggle));
+                AddCarryLimit(view, "Mud", CarryCapacity.Mud);
+                AddCarryLimit(view, "Logs", CarryCapacity.Logs);
+                AddCarryLimit(view, "Long sticks", CarryCapacity.LongSticks);
+                AddCarryLimit(view, "Coconuts", CarryCapacity.Coconuts);
+                AddCarryLimit(view, "Big rocks", CarryCapacity.BigRocks);
+                AddCarryLimit(view, "Leaves", CarryCapacity.Leaves);
+                view.AddRow("Hand limits apply in solo play.", null);
+                view.AddSection("Cargo");
+                _cargoCapacityLabel = view.AddRow("Cargo capacity boost", null,
+                    new ToolListView.RowAction("", SleighCapacity.Toggle));
+                view.AddStepper("Sleigh capacity", () => SleighCapacity.Capacity.ToString(), SleighCapacity.ShiftCapacity);
+                view.AddRow("Sleigh boost works while hosting alone. Unload overflow before guests join.", null);
             });
-            refresh();
+            scroll.SetContentHeight(list.Height);
+        }
+
+        private static void AddCarryLimit(ToolListView view, string name, CarryCapacity.Limit limit)
+        {
+            view.AddStepper(name, () => limit.Amount.ToString(),
+                delta => limit.Amount = Mathf.Clamp(limit.Amount + delta, limit.Minimum, limit.Maximum));
         }
 
         private static Sprite GetItemIcon(Enums.ItemID itemId)
@@ -320,15 +504,6 @@ namespace GHTimers
             string caption = "")
         {
             return AddButton(PlaceControl(page, "Settings button", 244f, 30f, x, top), caption, action);
-        }
-
-        private static RectTransform PlaceControl(Transform parent, string name, float width, float height,
-            float x, float top)
-        {
-            var rect = CreateRect(parent, name, new Vector2(width, height));
-            PlaceRow(rect, top);
-            rect.anchoredPosition += Vector2.right * x;
-            return rect;
         }
 
         private static void AddGearButton()
@@ -366,70 +541,29 @@ namespace GHTimers
             return _gearSprite;
         }
 
-        private static void PlaceRow(RectTransform row, float top)
-        {
-            row.anchorMin = row.anchorMax = new Vector2(0.5f, 1f);
-            row.pivot = new Vector2(0.5f, 1f);
-            row.anchoredPosition = new Vector2(0f, -top);
-        }
-
-        private static Text AddButton(RectTransform rect, string caption, UnityEngine.Events.UnityAction action)
-        {
-            var background = rect.gameObject.AddComponent<Image>();
-            background.color = ButtonColor;
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = background;
-            button.onClick.AddListener(action);
-
-            var textRect = CreateRect(rect, "Label", Vector2.zero);
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = new Vector2(4f, 0f);
-            textRect.offsetMax = new Vector2(-4f, 0f);
-            Text label = AddText(textRect, TextAnchor.MiddleCenter);
-            label.text = caption;
-            return label;
-        }
-
-        private static Text AddText(RectTransform rect, TextAnchor align)
-        {
-            var text = rect.gameObject.AddComponent<Text>();
-            NativeHudFont.Apply(text);
-            text.fontSize = 15;
-            text.alignment = align;
-            text.color = Color.white;
-            text.raycastTarget = false;
-            return text;
-        }
-
-        private static RectTransform CreateRect(Transform parent, string name, Vector2 size)
-        {
-            var obj = new GameObject(name, typeof(RectTransform));
-            obj.layer = parent.gameObject.layer;
-            var rect = (RectTransform)obj.transform;
-            rect.SetParent(parent, false);
-            rect.sizeDelta = size;
-            return rect;
-        }
-
         private static void Refresh()
         {
             _godModeLabel.text = BackpackTools.GodMode ? "God mode: ON" : "God mode: OFF";
             _constructionModeLabel.text = ConstructionMode.Enabled ? "Construction mode: ON" : "Construction mode: OFF";
-            _highlightLabel.text = InvisibleObjectHighlights.Enabled ? "Highlight invisible objects: ON" : "Highlight invisible objects: OFF";
             _campfireLabel.text = CampfireClock.Enabled ? "Enhanced Campfire: ON" : "Enhanced Campfire: OFF";
-            _handCapacityLabel.text = CarryCapacity.Enabled ? "Hand capacity: ON" : "Hand capacity: OFF";
-            var cargoButton = _cargoCapacityLabel.GetComponentInParent<Button>();
+            _handCapacityLabel.text = CarryCapacity.Enabled ? "On" : "Off";
+            var cargoButton = _cargoCapacityLabel.GetComponentInParent<Button>(true);
             cargoButton.interactable = SleighCapacity.CanBoost;
-            _cargoCapacityLabel.text = !cargoButton.interactable ? "Cargo capacity: PAUSED" :
-                SleighCapacity.Enabled ? "Cargo capacity: ON" : "Cargo capacity: OFF";
+            _cargoCapacityLabel.text = !cargoButton.interactable ? "Paused" : SleighCapacity.Enabled ? "On" : "Off";
         }
 
         private static void TogglePanel()
         {
-            _panel.gameObject.SetActive(!_panel.gameObject.activeSelf);
             if (_panel.gameObject.activeSelf)
-                Refresh();
+            {
+                ClosePanel();
+                return;
+            }
+
+            _panel.gameObject.SetActive(true);
+            Refresh();
+            if (Pages[DebugPageIndex].gameObject.activeSelf)
+                _refreshGroundItems();
         }
 
         [HarmonyPostfix]
@@ -437,7 +571,11 @@ namespace GHTimers
         private static void ClosePanel()
         {
             if (_panel)
+            {
                 _panel.gameObject.SetActive(false);
+                if (_cancelGroundWipe != null)
+                    _cancelGroundWipe();
+            }
         }
 
         [HarmonyPrefix]
@@ -479,6 +617,8 @@ namespace GHTimers
                 Object.Destroy(_gearSprite);
             }
             _tab = _panel = null;
+            _refreshGroundItems = null;
+            _cancelGroundWipe = null;
         }
     }
 }

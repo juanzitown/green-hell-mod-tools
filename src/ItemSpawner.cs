@@ -9,12 +9,20 @@ namespace GHTimers
             var level = MainLevel.Instance;
             var player = Player.Get();
             var items = ItemsManager.Get();
-            if (!level || !level.m_LevelStarted || !player || player.IsDead() || !items)
+            var game = GreenHellGame.Instance;
+            if (!level || !level.m_LevelStarted || !player || player.IsDead() || !items || !game)
                 return "Load a game to spawn items.";
+            var prefab = game.GetPrefab(itemId.ToString());
+            if (!prefab || !prefab.GetComponent<Item>() || items.GetInfo(itemId) == null)
+                return name + " is unavailable in this game.";
 
-            var position = player.transform.position + player.transform.forward * 0.7f + Vector3.up * 0.7f;
-            var item = items.CreateItem(itemId, true, position, Quaternion.identity, true);
-            return item ? name + " spawned nearby." : "Could not spawn " + name + ".";
+            Vector3 position;
+            Quaternion rotation;
+            if (!SpawnPlacement.TryFindAhead(player, 0.9f, 0.12f, out position, out rotation))
+                return "No clear space ahead. Aim toward an open spot.";
+
+            var item = items.CreateItem(prefab, true, position + Vector3.up * 0.35f, rotation, true);
+            return item ? name + " spawned." : "Could not spawn " + name + ".";
         }
     }
 }

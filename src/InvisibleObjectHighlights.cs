@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using AIs;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
@@ -10,10 +11,21 @@ namespace GHTimers
 {
     internal static class InvisibleObjectHighlights
     {
-        private const float Range = 60f;
-        private const int LabelLimit = 20;
+        internal const float Range = 12f;
+        private const int LabelLimit = 12;
+        private const float LabelWidth = 380f;
+        private const float LabelHeight = 40f;
         private const int ObjectsPerFrame = 128;
         private const double ScanBudgetMilliseconds = 0.6d;
+
+        [Flags]
+        internal enum Category
+        {
+            Triggers = 1,
+            Spawns = 2,
+            Navigation = 4,
+            Colliders = 8
+        }
 
         private sealed class Marker
         {
@@ -21,10 +33,12 @@ namespace GHTimers
             internal Collider Collider;
             internal NavMeshObstacle NavigationObstacle;
             internal int SceneHandle;
+            internal Category Category;
+            internal string Identifier;
             internal string Caption;
             internal Color Color;
             internal float DistanceSquared;
-            internal Vector2 Screen;
+            internal Vector2 LabelPosition;
 
             internal Vector3 Position
             {
@@ -43,20 +57,28 @@ namespace GHTimers
         private static RectTransform _layer;
         private static MainLevel _level;
         private static float _nextSelection;
+        private static Category _categories;
 
-        internal static bool Enabled { get; private set; }
+        private static bool Enabled => _categories != 0;
 
-        internal static void Toggle()
+        internal static bool IsVisible(Category category)
         {
-            if (Enabled)
-            {
-                Shutdown();
-                return;
-            }
+            return (_categories & category) != 0;
+        }
 
-            Enabled = true;
-            SceneManager.sceneLoaded += SceneLoaded;
-            SceneManager.sceneUnloaded += SceneUnloaded;
+        internal static void SetVisible(Category category, bool visible)
+        {
+            bool wasEnabled = Enabled;
+            _categories = visible ? _categories | category : _categories & ~category;
+            Shown.Clear();
+            _nextSelection = 0f;
+            if (wasEnabled && !Enabled)
+                Shutdown();
+            else if (!wasEnabled && Enabled)
+            {
+                SceneManager.sceneLoaded += SceneLoaded;
+                SceneManager.sceneUnloaded += SceneUnloaded;
+            }
         }
 
         internal static void Update()
@@ -105,11 +127,16 @@ namespace GHTimers
                 var label = Labels[i];
                 Vector2 point = Vector2.zero;
                 bool visible = i < Shown.Count && Shown[i].Target &&
+                    (camera.transform.position - Shown[i].Position).sqrMagnitude <= Range * Range &&
                     ScreenPoint(camera, Shown[i].Position, out point) &&
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_layer, point, uiCamera, out point);
                 label.enabled = visible;
                 if (visible)
+                {
                     label.rectTransform.anchoredPosition = point;
+                    float distance = Vector3.Distance(camera.transform.position, Shown[i].Position);
+                    label.rectTransform.localScale = Vector3.one * LabelScale(distance);
+                }
             }
         }
 
@@ -150,9 +177,7 @@ namespace GHTimers
                 {
                     for (int child = target.childCount - 1; child >= 0; child--)
                         Pending.Push(target.GetChild(child));
-                    var marker = Inspect(target);
-                    if (marker != null)
-                        Markers.Add(marker);
+                    Inspect(target);
                 }
 
                 if ((Stopwatch.GetTimestamp() - start) * (1000d / Stopwatch.Frequency) >= ScanBudgetMilliseconds)
@@ -160,15 +185,14 @@ namespace GHTimers
             }
         }
 
-        private static Marker Inspect(Transform target)
+        private static void Inspect(Transform target)
         {
             var obj = target.gameObject;
             obj.GetComponents(Components);
             Collider trigger = null, solid = null;
-            Renderer renderer = null;
             NavMeshObstacle navigationObstacle = null;
-            bool hasVisibleMesh = false;
             bool spawner = IsSpawnName(obj.name);
+            string aiName = null;
             bool scenarioTrigger = false;
             foreach (var component in Components)
             {
@@ -188,17 +212,16 @@ namespace GHTimers
                         solid = collider;
                 }
 
-                var mesh = component as Renderer;
-                if (mesh)
-                {
-                    renderer = mesh;
-                    hasVisibleMesh |= mesh.enabled && !mesh.forceRenderingOff;
-                }
-
                 if (component is MonoBehaviour)
                 {
                     string type = component.GetType().Name;
                     spawner |= IsSpawnName(type);
+                    var world = component as AISpawner;
+                    var local = component as AISpawnerLocal;
+                    if (world)
+                        aiName = AISpawnTools.DisplayName(world.m_ID) + " spawner";
+                    else if (local)
+                        aiName = AISpawnTools.DisplayName(local.m_ID) + " spawner";
                     scenarioTrigger |= type.EndsWith("TriggerZone", StringComparison.Ordinal) ||
                         type.EndsWith("SceneTrigger", StringComparison.Ordinal) ||
                         type.EndsWith("ScenarioTrigger", StringComparison.Ordinal);
@@ -208,44 +231,23 @@ namespace GHTimers
 
             if (navigationObstacle)
             {
-                var marker = CreateMarker(target, solid, "Nav obstacle", new Color(0.88f, 0.69f, 1f));
+                var marker = CreateMarker(target, null, Category.Navigation, "Nav obstacle", new Color(0.88f, 0.69f, 1f));
                 marker.NavigationObstacle = navigationObstacle;
-                return marker;
+                Markers.Add(marker);
             }
-            if (spawner)
-                return CreateMarker(target, null, "Spawn", new Color(0.42f, 1f, 0.88f));
+            if (spawner || aiName != null)
+                Markers.Add(new Marker
+                {
+                    Target = target,
+                    SceneHandle = obj.scene.handle,
+                    Category = Category.Spawns,
+                    Caption = aiName ?? obj.name,
+                    Color = new Color(0.42f, 1f, 0.88f)
+                });
             if (trigger || scenarioTrigger)
-                return CreateMarker(target, trigger, "Trigger", new Color(1f, 0.77f, 0.36f));
-            if (renderer && !hasVisibleMesh)
-                return CreateMarker(target, solid, "Hidden mesh", new Color(0.88f, 0.69f, 1f));
-            if (solid && solid.enabled && obj.activeInHierarchy && !HasNearbyMesh(target, hasVisibleMesh))
-                return CreateMarker(target, solid, "Collider", new Color(0.88f, 0.69f, 1f));
-            return null;
-        }
-
-        private static bool HasNearbyMesh(Transform target, bool hasVisibleMesh)
-        {
-            if (hasVisibleMesh)
-                return true;
-
-            // Meshes and colliders often live on separate children of a visible model.
-            var parent = target.parent;
-            if (!parent)
-                return false;
-            if (HasVisibleRenderer(parent))
-                return true;
-            // Avoid walking a whole streamed scene from a collider under a shared root.
-            if (parent.childCount <= 12)
-                for (int i = 0; i < parent.childCount; i++)
-                    if (HasVisibleRenderer(parent.GetChild(i)))
-                        return true;
-            return false;
-        }
-
-        private static bool HasVisibleRenderer(Transform target)
-        {
-            var renderer = target.GetComponent<Renderer>();
-            return renderer && renderer.enabled && !renderer.forceRenderingOff;
+                Markers.Add(CreateMarker(target, trigger, Category.Triggers, "Trigger", new Color(1f, 0.77f, 0.36f)));
+            if (solid)
+                Markers.Add(CreateMarker(target, solid, Category.Colliders, "Collider", new Color(0.63f, 0.82f, 1f)));
         }
 
         private static bool IsSpawnName(string name)
@@ -256,17 +258,24 @@ namespace GHTimers
                 name.IndexOf("spawn point", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        private static Marker CreateMarker(Transform target, Collider collider, string category, Color color)
+        private static Marker CreateMarker(Transform target, Collider collider, Category category, string caption, Color color)
         {
             string name = target.name;
             if (name.Length > 48)
                 name = name.Substring(0, 45) + "...";
+            var item = target.GetComponentInParent<Item>();
+            var id = item && item.m_Info != null ? item.m_Info.m_ID : Enums.ItemID.None;
+            string instance = "#" + target.gameObject.GetInstanceID();
+            if (item && item.gameObject != target.gameObject)
+                instance = "#" + item.gameObject.GetInstanceID() + "/" + instance;
             return new Marker
             {
                 Target = target,
                 Collider = collider,
                 SceneHandle = target.gameObject.scene.handle,
-                Caption = category + " · " + name,
+                Category = category,
+                Caption = caption + " · " + name,
+                Identifier = id == Enums.ItemID.None ? instance : id + " (" + (int)id + ") " + instance,
                 Color = color
             };
         }
@@ -289,15 +298,19 @@ namespace GHTimers
             InView.Clear();
             Shown.Clear();
             Vector3 position = camera.transform.position;
+            var uiCamera = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
             foreach (var marker in Markers)
             {
-                if (!marker.Target)
+                if (!marker.Target || !IsVisible(marker.Category) ||
+                    (marker.Category == Category.Colliders && !marker.Collider))
                     continue;
                 if ((position - marker.Target.position).sqrMagnitude > Range * Range)
                     continue;
                 Vector3 anchor = marker.Position;
                 marker.DistanceSquared = (position - anchor).sqrMagnitude;
-                if (marker.DistanceSquared <= Range * Range && ScreenPoint(camera, anchor, out marker.Screen))
+                Vector2 screen;
+                if (marker.DistanceSquared <= Range * Range && ScreenPoint(camera, anchor, out screen) &&
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(_layer, screen, uiCamera, out marker.LabelPosition))
                     InView.Add(marker);
             }
             InView.Sort((left, right) => left.DistanceSquared.CompareTo(right.DistanceSquared));
@@ -307,8 +320,10 @@ namespace GHTimers
                 bool overlaps = false;
                 foreach (var other in Shown)
                 {
-                    if (Mathf.Abs(other.Screen.x - marker.Screen.x) < 110f &&
-                        Mathf.Abs(other.Screen.y - marker.Screen.y) < 20f)
+                    float scale = (LabelScale(Mathf.Sqrt(marker.DistanceSquared)) +
+                        LabelScale(Mathf.Sqrt(other.DistanceSquared))) * 0.5f;
+                    if (Mathf.Abs(other.LabelPosition.x - marker.LabelPosition.x) < LabelWidth * scale &&
+                        Mathf.Abs(other.LabelPosition.y - marker.LabelPosition.y) < (LabelHeight + 4f) * scale)
                     {
                         overlaps = true;
                         break;
@@ -323,6 +338,8 @@ namespace GHTimers
                 string caption = marker.Caption;
                 if (marker.NavigationObstacle)
                     caption += marker.NavigationObstacle.isActiveAndEnabled ? " [ON]" : " [OFF]";
+                if (!string.IsNullOrEmpty(marker.Identifier))
+                    caption += "\n" + marker.Identifier;
                 if (label.text != caption)
                     label.text = caption;
                 if (label.color != marker.Color)
@@ -330,6 +347,11 @@ namespace GHTimers
                 if (Shown.Count >= LabelLimit)
                     break;
             }
+        }
+
+        private static float LabelScale(float distance)
+        {
+            return Mathf.Lerp(1f, 0.58f, Mathf.InverseLerp(3f, Range, distance));
         }
 
         private static bool CreateLayer()
@@ -365,7 +387,7 @@ namespace GHTimers
             label.supportRichText = false;
             label.raycastTarget = false;
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
-            label.rectTransform.sizeDelta = new Vector2(260f, 22f);
+            label.rectTransform.sizeDelta = new Vector2(LabelWidth, LabelHeight);
             var outline = obj.AddComponent<Outline>();
             outline.effectColor = Color.black;
             Labels.Add(label);
@@ -385,10 +407,7 @@ namespace GHTimers
 
         internal static void Shutdown()
         {
-            if (!Enabled)
-                return;
-
-            Enabled = false;
+            _categories = 0;
             SceneManager.sceneLoaded -= SceneLoaded;
             SceneManager.sceneUnloaded -= SceneUnloaded;
             ClearMarkers();
